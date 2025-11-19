@@ -1,0 +1,154 @@
+PPR Analysis System - Project Structure
+========================================
+
+Final ROBY/
+│
+├── 📄 README.md                    # Main project documentation
+├── 📄 SETUP_GUIDE.md               # Step-by-step setup instructions
+├── 📄 API_REFERENCE.md             # Complete API documentation
+├── 📄 PROJECT_SUMMARY.md           # This project summary
+├── 📄 PROJECT_STRUCTURE.txt        # This file
+│
+├── 🚀 start-all.bat                # Windows startup script
+├── 🚀 start-all.sh                 # Linux/Mac startup script
+├── 📄 .gitignore                   # Git ignore rules
+│
+├── ⚠️  test.py                      # DEPRECATED - Original single file (DO NOT USE)
+│
+├── 🤖 ai-component/                # AI Microservice (Port 8001)
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py                 # FastAPI app with /analyze and /evaluate
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   └── schemas.py          # Pydantic models for requests/responses
+│   │   └── services/
+│   │       ├── __init__.py
+│   │       ├── analyzer.py         # Main AI analysis with Claude
+│   │       ├── evaluator.py        # Evaluation metrics (Groundedness, Accuracy, Relevance)
+│   │       └── tools.py            # Separated analysis tools (view_file, search_text, analyze_data)
+│   ├── requirements.txt            # Python dependencies
+│   ├── .env.example                # Environment variables template
+│   └── README.md                   # AI Component documentation
+│
+├── 🔧 backend/                     # Backend API (Port 8000)
+│   ├── app/
+│   │   ├── __init__.py
+│   │   ├── main.py                 # FastAPI app with routers
+│   │   ├── models/
+│   │   │   ├── __init__.py
+│   │   │   └── schemas.py          # Pydantic models
+│   │   ├── routers/
+│   │   │   ├── __init__.py
+│   │   │   ├── templates.py        # Template CRUD endpoints
+│   │   │   └── processing.py       # File processing endpoints
+│   │   └── services/
+│   │       ├── __init__.py
+│   │       ├── ai_client.py        # Client for AI Component
+│   │       ├── pdf_extractor.py    # PDF text extraction (pdfplumber + OCR)
+│   │       └── template_storage.py # Local JSON storage
+│   ├── storage/
+│   │   ├── templates/
+│   │   │   ├── .gitkeep
+│   │   │   └── templates.json      # (Generated at runtime)
+│   │   └── uploads/
+│   │       └── .gitkeep            # Temporary PDF uploads
+│   ├── requirements.txt            # Python dependencies
+│   ├── .env.example                # Environment variables template
+│   └── README.md                   # Backend documentation
+│
+└── 🎨 frontend/                    # Next.js Frontend (Port 3000)
+    ├── app/
+    │   ├── layout.tsx              # Root layout with navigation
+    │   ├── page.tsx                # Dashboard page (/)
+    │   ├── globals.css             # Global styles with Tailwind
+    │   ├── create/
+    │   │   └── page.tsx            # Create template page (/create)
+    │   └── run/
+    │       └── [id]/
+    │           └── page.tsx        # Run analysis page (/run/:id)
+    ├── components/
+    │   ├── Dashboard.tsx           # Template list component
+    │   ├── TemplateForm.tsx        # Create/edit template form
+    │   ├── FileUpload.tsx          # Drag-and-drop file uploader
+    │   └── ResultsDisplay.tsx      # Results with metrics visualization
+    ├── lib/
+    │   ├── api.ts                  # Backend API client
+    │   └── types.ts                # TypeScript type definitions
+    ├── package.json                # Node dependencies
+    ├── tsconfig.json               # TypeScript configuration
+    ├── tailwind.config.ts          # Tailwind CSS configuration
+    ├── postcss.config.js           # PostCSS configuration
+    ├── next.config.js              # Next.js configuration
+    ├── .env.local.example          # Environment variables template
+    ├── .gitignore                  # Frontend git ignore
+    └── README.md                   # Frontend documentation
+
+
+File Count Summary:
+===================
+📁 AI Component:        11 files (8 Python, 3 config)
+📁 Backend:             18 files (11 Python, 3 config, 2 storage, 2 docs)
+📁 Frontend:            20 files (12 TS/TSX, 6 config, 2 docs)
+📁 Project Root:        7 files (4 docs, 2 scripts, 1 config)
+📁 Original:            1 file (test.py - deprecated)
+                        ─────────────────────────────
+                        57 total files
+
+Technology Stack:
+=================
+🤖 AI Component:        FastAPI + Anthropic SDK + Claude Sonnet 4
+🔧 Backend:             FastAPI + pdfplumber + httpx
+🎨 Frontend:            Next.js 14 + React 18 + TypeScript + Tailwind CSS
+💾 Storage:             JSON files (templates), Temporary files (uploads)
+🔐 Security:            Environment variables (no hardcoded secrets)
+
+Key Capabilities:
+=================
+✅ Template Management:         Create, Read, Update, Delete
+✅ PDF Processing:              Multi-file upload, Text extraction, OCR ready
+✅ AI Analysis:                 Claude integration, Tool calling, Custom prompts
+✅ Evaluation Metrics:          Groundedness, Accuracy, Relevance (0.0-1.0)
+✅ Results Display:             Formatted answer, Color-coded metrics, Justifications
+✅ Microservice Architecture:   Independent deployment, Scalable, Maintainable
+
+Development Ports:
+==================
+🎨 Frontend:     http://localhost:3000    (User Interface)
+🔧 Backend:      http://localhost:8000    (API Server)
+🤖 AI Component: http://localhost:8001    (AI Service)
+
+Health Checks:
+==============
+🤖 AI Component:  GET http://localhost:8001/health
+🔧 Backend:       GET http://localhost:8000/api/process/health
+🎨 Frontend:      GET http://localhost:3000
+
+API Documentation:
+==================
+🤖 AI Component:  http://localhost:8001/docs
+🔧 Backend:       http://localhost:8000/docs
+
+Setup Commands:
+===============
+# AI Component
+cd ai-component
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+# Add ANTHROPIC_API_KEY to .env
+uvicorn app.main:app --reload --port 8001
+
+# Backend
+cd backend
+python -m venv venv
+venv\Scripts\activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+
+# Frontend
+cd frontend
+npm install
+npm run dev
+
+Status: ✅ COMPLETE AND READY FOR USE
