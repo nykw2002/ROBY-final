@@ -1,10 +1,13 @@
 """
 PDF text extraction service.
-Supports both regular PDFs (pdfplumber) and scanned PDFs (OCR placeholder).
+Supports both regular PDFs (pdfplumber) and scanned PDFs (Mistral OCR).
 """
 import io
+import asyncio
 from typing import Tuple, Dict
 import logging
+
+from .ocr_client import MistralOCRClient
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +29,14 @@ class PDFExtractor:
         except ImportError:
             logger.warning("pdfplumber not installed. Install with: pip install pdfplumber")
 
-        # OCR is placeholder for now
-        logger.info("OCR (MistralOCR) is placeholder - not yet implemented")
+        # Initialize OCR client
+        try:
+            self.ocr_client = MistralOCRClient()
+            self.ocr_available = True
+            logger.info("MistralOCR client initialized and available")
+        except Exception as e:
+            logger.warning(f"MistralOCR client initialization failed: {e}")
+            self.ocr_client = None
 
     def extract_text(self, pdf_bytes: bytes, filename: str) -> Tuple[str, Dict]:
         """
@@ -93,7 +102,6 @@ class PDFExtractor:
     def _extract_with_ocr(self, pdf_bytes: bytes, filename: str) -> Tuple[str, Dict]:
         """
         Extract text using OCR (MistralOCR).
-        This is a placeholder - actual OCR implementation will be added later.
 
         Args:
             pdf_bytes: PDF file as bytes
@@ -102,29 +110,32 @@ class PDFExtractor:
         Returns:
             Tuple of (text, metadata)
         """
-        # Placeholder for OCR
-        logger.warning(f"OCR extraction requested for {filename} but not yet implemented")
+        if not self.ocr_available or not self.ocr_client:
+            logger.error(f"OCR extraction requested for {filename} but OCR client not available")
+            raise RuntimeError("OCR client not available. Check MistralOCR credentials.")
 
-        placeholder_text = f"""[OCR PLACEHOLDER]
-This PDF appears to be scanned or image-based.
-OCR (MistralOCR) integration is not yet implemented.
+        try:
+            logger.info(f"Starting OCR extraction for {filename}")
 
-File: {filename}
-Size: {len(pdf_bytes)} bytes
+            # Run async OCR in sync context
+            text = asyncio.run(self.ocr_client.process_ocr(pdf_bytes, filename))
 
-To enable OCR:
-1. Integrate MistralOCR API
-2. Implement OCR extraction logic
-3. Handle multi-page scanned documents
-"""
+            # Count pages (rough estimate from page separators)
+            page_count = text.count("--- Page")
 
-        metadata = {
-            "page_count": 0,
-            "extraction_method": "ocr_placeholder",
-            "note": "OCR not yet implemented"
-        }
+            metadata = {
+                "page_count": page_count,
+                "extraction_method": "mistral_ocr",
+                "character_count": len(text)
+            }
 
-        return placeholder_text, metadata
+            logger.info(f"OCR extraction successful for {filename}: {page_count} pages, {len(text)} chars")
+
+            return text, metadata
+
+        except Exception as e:
+            logger.error(f"OCR extraction failed for {filename}: {str(e)}")
+            raise Exception(f"OCR extraction failed: {str(e)}")
 
     def _is_text_meaningful(self, text: str, min_length: int = 50) -> bool:
         """

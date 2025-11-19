@@ -1,30 +1,21 @@
 """
-Main AI analysis service using Anthropic API.
+Main AI analysis service using Kong Gateway API.
 Handles file analysis with tool calling.
 """
 import os
 import json
 from typing import Dict, List, Any
-import anthropic
 
+from .kong_client import KongGatewayClient
 from .tools import AnalysisTools
 
 
 class AIAnalyzer:
-    """Handles AI-powered file analysis using Anthropic API."""
+    """Handles AI-powered file analysis using Kong Gateway."""
 
-    def __init__(self, api_key: str = None):
-        """
-        Initialize the AI Analyzer.
-
-        Args:
-            api_key: Anthropic API key (falls back to environment variable)
-        """
-        self.api_key = api_key or os.getenv('ANTHROPIC_API_KEY')
-        if not self.api_key:
-            raise ValueError("ANTHROPIC_API_KEY not provided or not set in environment")
-
-        self.client = anthropic.Anthropic(api_key=self.api_key)
+    def __init__(self):
+        """Initialize the AI Analyzer with Kong Gateway client."""
+        self.client = KongGatewayClient()
 
     def analyze(
         self,
@@ -63,13 +54,11 @@ class AIAnalyzer:
         try:
             # Make initial API call
             # Using Claude Sonnet 4 for best performance
-            response = self.client.messages.create(
-                model="claude-sonnet-4-20250514",  # Claude Sonnet 4
-                max_tokens=8000,  # Increased for longer responses
+            response = self.client.call_with_tools(
                 system=system_message,
                 messages=messages,
                 tools=tools.get_tool_definitions(),
-                tool_choice={"type": "auto"}
+                max_tokens=8000
             )
 
             # Handle tool calling loop
@@ -131,7 +120,7 @@ Please analyze these files using the available tools."""
 
     def _handle_tool_loop(
         self,
-        response: Any,
+        response: Dict[str, Any],
         messages: List[Dict],
         system_message: str,
         tools: AnalysisTools
@@ -140,7 +129,7 @@ Please analyze these files using the available tools."""
         Handle the tool calling loop with the AI.
 
         Args:
-            response: Initial API response
+            response: Initial API response dict
             messages: Conversation messages
             system_message: System message for the AI
             tools: AnalysisTools instance
@@ -150,24 +139,24 @@ Please analyze these files using the available tools."""
         """
         final_response = ""
 
-        while response.stop_reason == "tool_use":
+        while response.get("stop_reason") == "tool_use":
             # Process tool calls
             tool_results = []
-            for content_block in response.content:
-                if content_block.type == "tool_use":
+            for content_block in response.get("content", []):
+                if content_block.get("type") == "tool_use":
                     tool_result = tools.execute_tool(
-                        content_block.name,
-                        content_block.input
+                        content_block.get("name"),
+                        content_block.get("input")
                     )
                     tool_results.append({
-                        "tool_use_id": content_block.id,
+                        "tool_use_id": content_block.get("id"),
                         "content": json.dumps(tool_result)
                     })
 
             # Add assistant's response to conversation
             messages.append({
                 "role": "assistant",
-                "content": response.content
+                "content": response.get("content")
             })
 
             # Add tool results
@@ -183,18 +172,16 @@ Please analyze these files using the available tools."""
             })
 
             # Continue conversation
-            response = self.client.messages.create(
-                model="claude-sonnet-4-20250514",  # Claude Sonnet 4
-                max_tokens=8000,  # Increased for longer responses
+            response = self.client.call_with_tools(
                 system=system_message,
                 messages=messages,
                 tools=tools.get_tool_definitions(),
-                tool_choice={"type": "auto"}
+                max_tokens=8000
             )
 
         # Extract final response
-        for content_block in response.content:
-            if content_block.type == "text":
-                final_response += content_block.text
+        for content_block in response.get("content", []):
+            if content_block.get("type") == "text":
+                final_response += content_block.get("text", "")
 
         return final_response

@@ -43,10 +43,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Initialize services
-api_key = os.getenv('ANTHROPIC_API_KEY')
-if not api_key:
-    logger.warning("ANTHROPIC_API_KEY not set in environment variables")
+# Check Kong Gateway credentials
+kgw_client_id = os.getenv('KGW_CLIENT_ID')
+kgw_client_secret = os.getenv('KGW_CLIENT_SECRET')
+if not kgw_client_id or not kgw_client_secret:
+    logger.warning("Kong Gateway credentials (KGW_CLIENT_ID, KGW_CLIENT_SECRET) not set in environment variables")
 
 
 @app.get("/")
@@ -64,7 +65,7 @@ async def health():
     """Detailed health check."""
     return {
         "status": "healthy",
-        "api_key_configured": bool(api_key)
+        "kong_gateway_configured": bool(kgw_client_id and kgw_client_secret)
     }
 
 
@@ -91,8 +92,8 @@ async def analyze(request: AnalysisRequest):
         logger.info(f"PDF files to process: {len(request.files)}")
 
         # Initialize services
-        analyzer = AIAnalyzer(api_key=api_key)
-        evaluator = AIEvaluator(api_key=api_key)
+        analyzer = AIAnalyzer()
+        evaluator = AIEvaluator()
         file_loader = FileLoader()
         pdf_extractor = PDFExtractor()
 
@@ -202,7 +203,7 @@ async def evaluate(request: EvaluationRequest):
         logger.info(f"Answer length: {len(request.answer)} chars, Documents: {len(request.source_documents)}")
 
         # Initialize evaluator
-        evaluator = AIEvaluator(api_key=api_key)
+        evaluator = AIEvaluator()
 
         # Convert source documents to dict format
         source_documents = [

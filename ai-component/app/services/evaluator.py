@@ -5,26 +5,17 @@ Implements Groundedness, Accuracy, and Relevance metrics.
 import os
 import json
 from typing import Dict, List
-import anthropic
 
+from .kong_client import KongGatewayClient
 from ..models.schemas import MetricScore, EvaluationMetrics
 
 
 class AIEvaluator:
     """Evaluates AI responses using Groundedness, Accuracy, and Relevance metrics."""
 
-    def __init__(self, api_key: str = None):
-        """
-        Initialize the AI Evaluator.
-
-        Args:
-            api_key: Anthropic API key (falls back to environment variable)
-        """
-        self.api_key = api_key or os.getenv('ANTHROPIC_API_KEY')
-        if not self.api_key:
-            raise ValueError("ANTHROPIC_API_KEY not provided or not set in environment")
-
-        self.client = anthropic.Anthropic(api_key=self.api_key)
+    def __init__(self):
+        """Initialize the AI Evaluator with Kong Gateway client."""
+        self.client = KongGatewayClient()
 
     def evaluate(
         self,
@@ -52,24 +43,12 @@ class AIEvaluator:
 
         try:
             # Make API call for evaluation
-            response = self.client.messages.create(
-                model="claude-sonnet-4-20250514",  # Claude Sonnet 4
-                max_tokens=8000,  # Increased for detailed justifications
-                system=self._get_system_message(),
-                messages=[
-                    {
-                        "role": "user",
-                        "content": evaluation_prompt
-                    }
-                ],
-                temperature=0.0  # Use deterministic evaluation
+            response_text = self.client.call(
+                prompt=evaluation_prompt,
+                max_tokens=8000,
+                temperature=0.0,  # Use deterministic evaluation
+                system_prompt=self._get_system_message()
             )
-
-            # Extract response text
-            response_text = ""
-            for content_block in response.content:
-                if content_block.type == "text":
-                    response_text += content_block.text
 
             # Parse the evaluation results
             metrics = self._parse_evaluation_response(response_text)
